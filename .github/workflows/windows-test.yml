@@ -11,7 +11,7 @@ jobs:
     runs-on: windows-latest
     strategy:
       matrix:
-        go-version: ['1.24', '1.25', '1.26']
+        go-version: ['1.24', '1.25', '1.26', '1.27']
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -76,7 +76,7 @@ jobs:
     runs-on: windows-latest
     strategy:
       matrix:
-        go-version: ['1.24', '1.25', '1.26']
+        go-version: ['1.24', '1.25', '1.26', '1.27']
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -93,5 +93,9 @@ jobs:
       - name: Build examples
         shell: bash
         run: |
-          cd examples/query_update_history && go build .
-          cd ../install_updates && go build .
+          for example in examples/*/; do
+            if [ -f "$example/go.mod" ]; then
+              echo "Building example $example"
+              (cd "$example" && go build .)
+            fi
+          done

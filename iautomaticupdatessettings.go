@@ -27,6 +27,11 @@ type IAutomaticUpdatesSettings struct {
 	Required                  bool
 	ScheduledInstallationDay  int32 // AutomaticUpdatesScheduledInstallationDay enum (not supported on Windows 8+)
 	ScheduledInstallationTime int32 // Hour of the day (0-23) (not supported on Windows 8+)
+	// IAutomaticUpdatesSettings2 properties
+	IncludeRecommendedUpdates bool
+	// IAutomaticUpdatesSettings3 properties
+	NonAdministratorsElevated bool
+	FeaturedUpdatesEnabled    bool
 }
 
 func toIAutomaticUpdatesSettings(settingsDisp *ole.IDispatch) (*IAutomaticUpdatesSettings, error) {
@@ -55,6 +60,19 @@ func toIAutomaticUpdatesSettings(settingsDisp *ole.IDispatch) (*IAutomaticUpdate
 		return nil, err
 	}
 
+	// IAutomaticUpdatesSettings2 properties (may fail on older systems)
+	if includeRecommended, err := toBoolErr(oleutil.GetProperty(settingsDisp, "IncludeRecommendedUpdates")); err == nil {
+		iSettings.IncludeRecommendedUpdates = includeRecommended
+	}
+
+	// IAutomaticUpdatesSettings3 properties
+	if nonAdminElevated, err := toBoolErr(oleutil.GetProperty(settingsDisp, "NonAdministratorsElevated")); err == nil {
+		iSettings.NonAdministratorsElevated = nonAdminElevated
+	}
+	if featuredEnabled, err := toBoolErr(oleutil.GetProperty(settingsDisp, "FeaturedUpdatesEnabled")); err == nil {
+		iSettings.FeaturedUpdatesEnabled = featuredEnabled
+	}
+
 	return iSettings, nil
 }
 
@@ -77,6 +95,9 @@ func (s *IAutomaticUpdatesSettings) Refresh() error {
 	s.Required = refreshed.Required
 	s.ScheduledInstallationDay = refreshed.ScheduledInstallationDay
 	s.ScheduledInstallationTime = refreshed.ScheduledInstallationTime
+	s.IncludeRecommendedUpdates = refreshed.IncludeRecommendedUpdates
+	s.NonAdministratorsElevated = refreshed.NonAdministratorsElevated
+	s.FeaturedUpdatesEnabled = refreshed.FeaturedUpdatesEnabled
 
 	return nil
 }
@@ -120,5 +141,48 @@ func (s *IAutomaticUpdatesSettings) PutScheduledInstallationTime(hour int32) err
 		return err
 	}
 	s.ScheduledInstallationTime = hour
+	return nil
+}
+
+// PutIncludeRecommendedUpdates sets whether recommended updates are included
+// in Automatic Updates. (IAutomaticUpdatesSettings2)
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iautomaticupdatessettings2-put_includerecommendedupdates
+func (s *IAutomaticUpdatesSettings) PutIncludeRecommendedUpdates(value bool) error {
+	_, err := oleutil.PutProperty(s.disp, "IncludeRecommendedUpdates", value)
+	if err != nil {
+		return err
+	}
+	s.IncludeRecommendedUpdates = value
+	return nil
+}
+
+// CheckPermission checks whether a user type has a given permission on the
+// Automatic Updates settings. (IAutomaticUpdatesSettings2)
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iautomaticupdatessettings2-checkpermission
+func (s *IAutomaticUpdatesSettings) CheckPermission(userType int32, permissionType int32) (bool, error) {
+	return toBoolErr(oleutil.CallMethod(s.disp, "CheckPermission", userType, permissionType))
+}
+
+// PutNonAdministratorsElevated sets whether non-administrators may perform
+// privileged Automatic Updates operations. (IAutomaticUpdatesSettings3)
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iautomaticupdatessettings3-put_nonadministratorselevated
+func (s *IAutomaticUpdatesSettings) PutNonAdministratorsElevated(value bool) error {
+	_, err := oleutil.PutProperty(s.disp, "NonAdministratorsElevated", value)
+	if err != nil {
+		return err
+	}
+	s.NonAdministratorsElevated = value
+	return nil
+}
+
+// PutFeaturedUpdatesEnabled sets whether featured updates notifications are
+// enabled. (IAutomaticUpdatesSettings3)
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iautomaticupdatessettings3-put_featuredupdatesenabled
+func (s *IAutomaticUpdatesSettings) PutFeaturedUpdatesEnabled(value bool) error {
+	_, err := oleutil.PutProperty(s.disp, "FeaturedUpdatesEnabled", value)
+	if err != nil {
+		return err
+	}
+	s.FeaturedUpdatesEnabled = value
 	return nil
 }

@@ -28,6 +28,10 @@ type IUpdateSearcher struct {
 	Online                              bool
 	ServerSelection                     int32
 	ServiceID                           string
+	// IUpdateSearcher2 properties
+	IgnoreDownloadPriority bool
+	// IUpdateSearcher3 properties
+	SearchScope int32 // enum https://learn.microsoft.com/en-us/windows/win32/api/wuapi/ne-wuapi-searchscope
 }
 
 func toIUpdateSearcher(updateSearcherDisp *ole.IDispatch) (*IUpdateSearcher, error) {
@@ -58,6 +62,16 @@ func toIUpdateSearcher(updateSearcherDisp *ole.IDispatch) (*IUpdateSearcher, err
 
 	if iUpdateSearcher.ServiceID, err = toStringErr(oleutil.GetProperty(updateSearcherDisp, "ServiceID")); err != nil {
 		return nil, err
+	}
+
+	// IUpdateSearcher2 properties (may fail on older systems)
+	if ignoreDownloadPriority, err := toBoolErr(oleutil.GetProperty(updateSearcherDisp, "IgnoreDownloadPriority")); err == nil {
+		iUpdateSearcher.IgnoreDownloadPriority = ignoreDownloadPriority
+	}
+
+	// IUpdateSearcher3 properties
+	if searchScope, err := toInt32Err(oleutil.GetProperty(updateSearcherDisp, "SearchScope")); err == nil {
+		iUpdateSearcher.SearchScope = searchScope
 	}
 
 	return iUpdateSearcher, nil
@@ -103,7 +117,13 @@ func (iUpdateSearcher *IUpdateSearcher) QueryHistoryAll() ([]*IUpdateHistoryEntr
 // BeginSearch begins an asynchronous search for updates.
 // https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdatesearcher-beginsearch
 func (iUpdateSearcher *IUpdateSearcher) BeginSearch(criteria string) (*ISearchJob, error) {
-	jobDisp, err := toIDispatchErr(oleutil.CallMethod(iUpdateSearcher.disp, "BeginSearch", criteria, newNoopCallback(), nil))
+	return iUpdateSearcher.BeginSearchWithState(criteria, nil)
+}
+
+// BeginSearchWithState begins an asynchronous search carrying caller-defined
+// state that can be retrieved through ISearchJob.GetAsyncState.
+func (iUpdateSearcher *IUpdateSearcher) BeginSearchWithState(criteria string, state interface{}) (*ISearchJob, error) {
+	jobDisp, err := toIDispatchErr(oleutil.CallMethod(iUpdateSearcher.disp, "BeginSearch", criteria, newNoopCallback(), state))
 	if err != nil {
 		return nil, err
 	}
@@ -173,5 +193,40 @@ func (iUpdateSearcher *IUpdateSearcher) PutIncludePotentiallySupersededUpdates(v
 		return err
 	}
 	iUpdateSearcher.IncludePotentiallySupersededUpdates = value
+	return nil
+}
+
+// PutCanAutomaticallyUpgradeService sets whether the searcher may automatically
+// upgrade the update service used by Automatic Updates.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdatesearcher-put_canautomaticallyupgradeservice
+func (iUpdateSearcher *IUpdateSearcher) PutCanAutomaticallyUpgradeService(value bool) error {
+	_, err := oleutil.PutProperty(iUpdateSearcher.disp, "CanAutomaticallyUpgradeService", value)
+	if err != nil {
+		return err
+	}
+	iUpdateSearcher.CanAutomaticallyUpgradeService = value
+	return nil
+}
+
+// PutIgnoreDownloadPriority sets whether searches ignore the download priority
+// of updates. (IUpdateSearcher2)
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdatesearcher2-put_ignoredownloadpriority
+func (iUpdateSearcher *IUpdateSearcher) PutIgnoreDownloadPriority(value bool) error {
+	_, err := oleutil.PutProperty(iUpdateSearcher.disp, "IgnoreDownloadPriority", value)
+	if err != nil {
+		return err
+	}
+	iUpdateSearcher.IgnoreDownloadPriority = value
+	return nil
+}
+
+// PutSearchScope sets the scope of the search. (IUpdateSearcher3)
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdatesearcher3-put_searchscope
+func (iUpdateSearcher *IUpdateSearcher) PutSearchScope(value int32) error {
+	_, err := oleutil.PutProperty(iUpdateSearcher.disp, "SearchScope", value)
+	if err != nil {
+		return err
+	}
+	iUpdateSearcher.SearchScope = value
 	return nil
 }

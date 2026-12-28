@@ -115,6 +115,13 @@ func (uc *IUpdateCollection) RemoveAt(index int32) error {
 	return err
 }
 
+// PutItem replaces the update at the specified index.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdatecollection-put_item
+func (uc *IUpdateCollection) PutItem(index int32, update *IUpdate) error {
+	_, err := oleutil.PutProperty(uc.disp, "Item", index, update.disp)
+	return err
+}
+
 // ToSlice converts the collection to a Go slice.
 func (uc *IUpdateCollection) ToSlice() ([]*IUpdate, error) {
 	result := make([]*IUpdate, uc.Count)

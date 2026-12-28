@@ -24,6 +24,7 @@ type IUpdateServiceRegistration struct {
 	disp                        *ole.IDispatch
 	IsPendingRegistrationWithAU bool
 	RegistrationState           int32
+	ServiceID                   string
 	Service                     *IUpdateService
 }
 
@@ -40,6 +41,10 @@ func toIUpdateServiceRegistration(disp *ole.IDispatch) (*IUpdateServiceRegistrat
 	}
 
 	if reg.RegistrationState, err = toInt32Err(oleutil.GetProperty(disp, "RegistrationState")); err != nil {
+		return nil, err
+	}
+
+	if reg.ServiceID, err = toStringErr(oleutil.GetProperty(disp, "ServiceID")); err != nil {
 		return nil, err
 	}
 

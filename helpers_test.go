@@ -163,7 +163,7 @@ func TestEnumValues(t *testing.T) {
 
 		// DeploymentAction
 		{"DaNone", DeploymentActionDaNone, 0},
-		{"DaInstallation", DeploymentActionDaInstallation, 2},
+		{"DaInstallation", DeploymentActionDaInstallation, 1},
 
 		// DownloadPriority
 		{"DpLow", DownloadPriorityDpLow, 1},

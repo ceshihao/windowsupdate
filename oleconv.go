@@ -26,6 +26,26 @@ func toIDispatchErr(result *ole.VARIANT, err error) (*ole.IDispatch, error) {
 	return variantToIDispatch(result), nil
 }
 
+// toByteSliceErr converts a VARIANT holding a SAFEARRAY of bytes (VT_ARRAY|VT_UI1)
+// into a []byte. Empty/null/non-array variants convert to nil.
+func toByteSliceErr(result *ole.VARIANT, err error) ([]byte, error) {
+	if err != nil {
+		return nil, err
+	}
+	return variantToByteSlice(result), nil
+}
+
+func variantToByteSlice(result *ole.VARIANT) []byte {
+	if result == nil || result.VT&ole.VT_ARRAY == 0 {
+		return nil
+	}
+	arr := result.ToArray()
+	if arr == nil {
+		return nil
+	}
+	return arr.ToByteArray()
+}
+
 func toInt64Err(result *ole.VARIANT, err error) (int64, error) {
 	if err != nil {
 		return 0, err
@@ -83,59 +103,156 @@ func variantToIDispatch(v *ole.VARIANT) *ole.IDispatch {
 	return v.ToIDispatch()
 }
 
-func variantToInt64(v *ole.VARIANT) int64 {
-	value := v.Value()
-	if value == nil {
-		return 0
-	}
-	return value.(int64)
-}
+// The numeric converters below accept every integer/floating VARIANT type
+// returned by go-ole's VARIANT.Value: WUA exposes some members as unsigned
+// or differently-sized types (for example LCID/VT_UI4, ULONG_PTR/VT_UI8).
+// They never panic on an unexpected variant type; unsupported types convert
+// to the zero value.
 
 func variantToInt32(v *ole.VARIANT) int32 {
-	value := v.Value()
-	if value == nil {
+	switch value := v.Value().(type) {
+	case nil:
+		return 0
+	case int:
+		return int32(value)
+	case int8:
+		return int32(value)
+	case int16:
+		return int32(value)
+	case int32:
+		return int32(value)
+	case int64:
+		return int32(value)
+	case uint:
+		return int32(value)
+	case uint8:
+		return int32(value)
+	case uint16:
+		return int32(value)
+	case uint32:
+		return int32(value)
+	case uint64:
+		return int32(value)
+	default:
 		return 0
 	}
-	return value.(int32)
+}
+
+func variantToInt64(v *ole.VARIANT) int64 {
+	switch value := v.Value().(type) {
+	case nil:
+		return 0
+	case int:
+		return int64(value)
+	case int8:
+		return int64(value)
+	case int16:
+		return int64(value)
+	case int32:
+		return int64(value)
+	case int64:
+		return value
+	case uint:
+		return int64(value)
+	case uint8:
+		return int64(value)
+	case uint16:
+		return int64(value)
+	case uint32:
+		return int64(value)
+	case uint64:
+		return int64(value)
+	default:
+		return 0
+	}
 }
 
 func variantToFloat64(v *ole.VARIANT) float64 {
-	value := v.Value()
-	if value == nil {
+	switch value := v.Value().(type) {
+	case nil:
+		return 0
+	case float64:
+		return value
+	case float32:
+		return float64(value)
+	case int:
+		return float64(value)
+	case int8:
+		return float64(value)
+	case int16:
+		return float64(value)
+	case int32:
+		return float64(value)
+	case int64:
+		return float64(value)
+	case uint:
+		return float64(value)
+	case uint8:
+		return float64(value)
+	case uint16:
+		return float64(value)
+	case uint32:
+		return float64(value)
+	case uint64:
+		return float64(value)
+	default:
 		return 0
 	}
-	return value.(float64)
 }
 
 func variantToFloat32(v *ole.VARIANT) float32 {
-	value := v.Value()
-	if value == nil {
+	switch value := v.Value().(type) {
+	case nil:
+		return 0
+	case float32:
+		return value
+	case float64:
+		return float32(value)
+	case int:
+		return float32(value)
+	case int8:
+		return float32(value)
+	case int16:
+		return float32(value)
+	case int32:
+		return float32(value)
+	case int64:
+		return float32(value)
+	case uint:
+		return float32(value)
+	case uint8:
+		return float32(value)
+	case uint16:
+		return float32(value)
+	case uint32:
+		return float32(value)
+	case uint64:
+		return float32(value)
+	default:
 		return 0
 	}
-	return value.(float32)
 }
 
 func variantToString(v *ole.VARIANT) string {
-	value := v.Value()
-	if value == nil {
+	value, ok := v.Value().(string)
+	if !ok {
 		return ""
 	}
-	return value.(string)
+	return value
 }
 
 func variantToBool(v *ole.VARIANT) bool {
-	value := v.Value()
-	if value == nil {
+	value, ok := v.Value().(bool)
+	if !ok {
 		return false
 	}
-	return value.(bool)
+	return value
 }
 
 func variantToTime(v *ole.VARIANT) *time.Time {
-	value := v.Value()
-	if value == nil {
+	value, ok := v.Value().(time.Time)
+	if !ok {
 		return nil
 	}
-	valueTime := value.(time.Time)
-	return &valueTime
+	return &value
 }

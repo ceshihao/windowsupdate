@@ -26,6 +26,8 @@ type IUpdateSession struct {
 	ClientApplicationID string
 	ReadOnly            bool
 	WebProxy            *IWebProxy
+	// IUpdateSession2 properties
+	UserLocale int32
 }
 
 func toIUpdateSession(updateSessionDisp *ole.IDispatch) (*IUpdateSession, error) {
@@ -50,6 +52,11 @@ func toIUpdateSession(updateSessionDisp *ole.IDispatch) (*IUpdateSession, error)
 		if iUpdateSession.WebProxy, err = toIWebProxy(webProxyDisp); err != nil {
 			return nil, err
 		}
+	}
+
+	// IUpdateSession2 properties (may fail on older systems)
+	if userLocale, err := toInt32Err(oleutil.GetProperty(updateSessionDisp, "UserLocale")); err == nil {
+		iUpdateSession.UserLocale = userLocale
 	}
 
 	return iUpdateSession, nil
@@ -97,4 +104,63 @@ func (iUpdateSession *IUpdateSession) CreateUpdateSearcher() (*IUpdateSearcher, 
 	}
 
 	return toIUpdateSearcher(updateSearcherDisp)
+}
+
+// CreateUpdateServiceManager returns an IUpdateServiceManager interface for
+// this session. (IUpdateSession3)
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdatesession3-createupdateservicemanager
+func (iUpdateSession *IUpdateSession) CreateUpdateServiceManager() (*IUpdateServiceManager, error) {
+	managerDisp, err := toIDispatchErr(oleutil.CallMethod(iUpdateSession.disp, "CreateUpdateServiceManager"))
+	if err != nil {
+		return nil, err
+	}
+	return toIUpdateServiceManager(managerDisp)
+}
+
+// QueryHistory queries the update history with a criteria filter. (IUpdateSession3)
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdatesession3-queryhistory
+func (iUpdateSession *IUpdateSession) QueryHistory(criteria string, startIndex int32, count int32) ([]*IUpdateHistoryEntry, error) {
+	entriesDisp, err := toIDispatchErr(oleutil.CallMethod(iUpdateSession.disp, "QueryHistory", criteria, startIndex, count))
+	if err != nil {
+		return nil, err
+	}
+	return toIUpdateHistoryEntries(entriesDisp)
+}
+
+// PutClientApplicationID sets the identifier of the current client application.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdatesession-put_clientapplicationid
+func (iUpdateSession *IUpdateSession) PutClientApplicationID(value string) error {
+	_, err := oleutil.PutProperty(iUpdateSession.disp, "ClientApplicationID", value)
+	if err != nil {
+		return err
+	}
+	iUpdateSession.ClientApplicationID = value
+	return nil
+}
+
+// PutWebProxy sets the HTTP proxy used by this session. Passing nil clears the
+// proxy and reverts to the system default.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdatesession-put_webproxy
+func (iUpdateSession *IUpdateSession) PutWebProxy(value *IWebProxy) error {
+	var proxyDisp *ole.IDispatch
+	if value != nil {
+		proxyDisp = value.disp
+	}
+	_, err := oleutil.PutProperty(iUpdateSession.disp, "WebProxy", proxyDisp)
+	if err != nil {
+		return err
+	}
+	iUpdateSession.WebProxy = value
+	return nil
+}
+
+// PutUserLocale sets the locale used for update metadata. (IUpdateSession2)
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdatesession2-put_userlocale
+func (iUpdateSession *IUpdateSession) PutUserLocale(value int32) error {
+	_, err := oleutil.PutProperty(iUpdateSession.disp, "UserLocale", value)
+	if err != nil {
+		return err
+	}
+	iUpdateSession.UserLocale = value
+	return nil
 }

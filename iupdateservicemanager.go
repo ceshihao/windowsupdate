@@ -139,3 +139,14 @@ func (sm *IUpdateServiceManager) AddService2(serviceID string, flags int32, auth
 	}
 	return toIUpdateServiceRegistration(regDisp)
 }
+
+// QueryServiceRegistration returns the registration information of the
+// specified update service. (IUpdateServiceManager2)
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdateservicemanager2-queryserviceregistration
+func (sm *IUpdateServiceManager) QueryServiceRegistration(serviceID string) (*IUpdateServiceRegistration, error) {
+	regDisp, err := toIDispatchErr(oleutil.CallMethod(sm.disp, "QueryServiceRegistration", serviceID))
+	if err != nil {
+		return nil, err
+	}
+	return toIUpdateServiceRegistration(regDisp)
+}

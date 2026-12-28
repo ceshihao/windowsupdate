@@ -38,6 +38,8 @@ type IUpdateHistoryEntry struct {
 	UninstallationSteps []string
 	UnmappedResultCode  int32
 	UpdateIdentity      *IUpdateIdentity
+	// IUpdateHistoryEntry2 properties
+	Categories []*ICategory
 }
 
 func toIUpdateHistoryEntries(updateHistoryEntriesDisp *ole.IDispatch) ([]*IUpdateHistoryEntry, error) {
@@ -128,6 +130,13 @@ func toIUpdateHistoryEntry(updateHistoryEntryDisp *ole.IDispatch) (*IUpdateHisto
 	if updateIdentityDisp != nil {
 		if iUpdateHistoryEntry.UpdateIdentity, err = toIUpdateIdentity(updateIdentityDisp); err != nil {
 			return nil, err
+		}
+	}
+
+	// IUpdateHistoryEntry2 properties (may fail on older systems)
+	if categoriesDisp, err := toIDispatchErr(oleutil.GetProperty(updateHistoryEntryDisp, "Categories")); err == nil && categoriesDisp != nil {
+		if categories, err := toICategories(categoriesDisp); err == nil {
+			iUpdateHistoryEntry.Categories = categories
 		}
 	}
 

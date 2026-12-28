@@ -45,9 +45,9 @@ func TestDeploymentAction(t *testing.T) {
 		expected int32
 	}{
 		{"DaNone", DeploymentActionDaNone, 0},
-		{"DaDetection", DeploymentActionDaDetection, 1},
-		{"DaInstallation", DeploymentActionDaInstallation, 2},
-		{"DaUninstallation", DeploymentActionDaUninstallation, 3},
+		{"DaInstallation", DeploymentActionDaInstallation, 1},
+		{"DaUninstallation", DeploymentActionDaUninstallation, 2},
+		{"DaDetection", DeploymentActionDaDetection, 3},
 		{"DaOptionalInstallation", DeploymentActionDaOptionalInstallation, 4},
 	}
 
@@ -69,6 +69,7 @@ func TestDownloadPriority(t *testing.T) {
 		{"DpLow", DownloadPriorityDpLow, 1},
 		{"DpNormal", DownloadPriorityDpNormal, 2},
 		{"DpHigh", DownloadPriorityDpHigh, 3},
+		{"DpExtraHigh", DownloadPriorityDpExtraHigh, 4},
 	}
 
 	for _, tt := range tests {
@@ -254,8 +255,12 @@ func TestAutoDownloadMode(t *testing.T) {
 		constant int32
 		expected int32
 	}{
-		{"ForbidAutoDownload", AutoDownloadModeForbidAutoDownload, 0},
-		{"AllowAutoDownload", AutoDownloadModeAllowAutoDownload, 1},
+		{"LetWindowsUpdateDecide", AutoDownloadModeLetWindowsUpdateDecide, 0},
+		{"NeverAutoDownload", AutoDownloadModeNeverAutoDownload, 1},
+		{"AlwaysAutoDownload", AutoDownloadModeAlwaysAutoDownload, 2},
+		// Deprecated aliases must keep the corrected official semantics.
+		{"ForbidAutoDownload (deprecated)", AutoDownloadModeForbidAutoDownload, 1},
+		{"AllowAutoDownload (deprecated)", AutoDownloadModeAllowAutoDownload, 2},
 	}
 
 	for _, tt := range tests {
@@ -342,6 +347,125 @@ func TestUpdateType(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if tt.constant != tt.expected {
 				t.Errorf("UpdateType %s = %d, want %d", tt.name, tt.constant, tt.expected)
+			}
+		})
+	}
+}
+
+func TestAutomaticUpdatesPermissionType(t *testing.T) {
+	tests := []struct {
+		name     string
+		constant int32
+		expected int32
+	}{
+		{"AuptSetNotificationLevel", AutomaticUpdatesPermissionTypeAuptSetNotificationLevel, 1},
+		{"AuptDisableAutomaticUpdates", AutomaticUpdatesPermissionTypeAuptDisableAutomaticUpdates, 2},
+		{"AuptSetIncludeRecommendedUpdates", AutomaticUpdatesPermissionTypeAuptSetIncludeRecommendedUpdates, 3},
+		{"AuptSetFeaturedUpdatesEnabled", AutomaticUpdatesPermissionTypeAuptSetFeaturedUpdatesEnabled, 4},
+		{"AuptSetNonAdministratorsElevated", AutomaticUpdatesPermissionTypeAuptSetNonAdministratorsElevated, 5},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.constant != tt.expected {
+				t.Errorf("AutomaticUpdatesPermissionType %s = %d, want %d", tt.name, tt.constant, tt.expected)
+			}
+		})
+	}
+}
+
+func TestAutomaticUpdatesUserType(t *testing.T) {
+	tests := []struct {
+		name     string
+		constant int32
+		expected int32
+	}{
+		{"AuutCurrentUser", AutomaticUpdatesUserTypeAuutCurrentUser, 1},
+		{"AuutLocalAdministrator", AutomaticUpdatesUserTypeAuutLocalAdministrator, 2},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.constant != tt.expected {
+				t.Errorf("AutomaticUpdatesUserType %s = %d, want %d", tt.name, tt.constant, tt.expected)
+			}
+		})
+	}
+}
+
+func TestDownloadType(t *testing.T) {
+	tests := []struct {
+		name     string
+		constant int32
+		expected int32
+	}{
+		{"DownloadTypeFull", DownloadTypeFull, 0},
+		{"DownloadTypeUpdateBootstrapper", DownloadTypeUpdateBootstrapper, 1},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.constant != tt.expected {
+				t.Errorf("DownloadType %s = %d, want %d", tt.name, tt.constant, tt.expected)
+			}
+		})
+	}
+}
+
+func TestSearchScope(t *testing.T) {
+	tests := []struct {
+		name     string
+		constant int32
+		expected int32
+	}{
+		{"SearchScopeDefault", SearchScopeDefault, 0},
+		{"SearchScopeMachineOnly", SearchScopeMachineOnly, 1},
+		{"SearchScopeCurrentUserOnly", SearchScopeCurrentUserOnly, 2},
+		{"SearchScopeMachineAndCurrentUser", SearchScopeMachineAndCurrentUser, 3},
+		{"SearchScopeMachineAndAllUsers", SearchScopeMachineAndAllUsers, 4},
+		{"SearchScopeAllUsers", SearchScopeAllUsers, 5},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.constant != tt.expected {
+				t.Errorf("SearchScope %s = %d, want %d", tt.name, tt.constant, tt.expected)
+			}
+		})
+	}
+}
+
+func TestUpdateLockdownOption(t *testing.T) {
+	tests := []struct {
+		name     string
+		constant int32
+		expected int32
+	}{
+		{"UloForWebsiteAccess", UpdateLockdownOptionUloForWebsiteAccess, 1},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.constant != tt.expected {
+				t.Errorf("UpdateLockdownOption %s = %d, want %d", tt.name, tt.constant, tt.expected)
+			}
+		})
+	}
+}
+
+func TestUpdateServiceOption(t *testing.T) {
+	tests := []struct {
+		name     string
+		constant int32
+		expected int32
+	}{
+		{"UsoNonVolatileService", UpdateServiceOptionUsoNonVolatileService, 1},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.constant != tt.expected {
+				t.Errorf("UpdateServiceOption %s = %d, want %d", tt.name, tt.constant, tt.expected)
 			}
 		})
 	}

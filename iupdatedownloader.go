@@ -62,11 +62,7 @@ func toIUpdateDownloader(updateDownloaderDisp *ole.IDispatch) (*IUpdateDownloade
 // Download starts a synchronous download of the content files that are associated with the updates.
 // https://docs.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdatedownloader-download
 func (iUpdateDownloader *IUpdateDownloader) Download(updates []*IUpdate) (*IDownloadResult, error) {
-	updatesDisp, err := toIUpdateCollection(updates)
-	if err != nil {
-		return nil, err
-	}
-	if _, err = oleutil.PutProperty(iUpdateDownloader.disp, "Updates", updatesDisp); err != nil {
+	if err := iUpdateDownloader.PutUpdates(updates); err != nil {
 		return nil, err
 	}
 
@@ -77,18 +73,50 @@ func (iUpdateDownloader *IUpdateDownloader) Download(updates []*IUpdate) (*IDown
 	return toIDownloadResult(downloadResultDisp)
 }
 
-// BeginDownload begins an asynchronous download of the content files associated with the updates.
-// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdatedownloader-begindownload
-func (iUpdateDownloader *IUpdateDownloader) BeginDownload(updates []*IUpdate) (*IDownloadJob, error) {
-	updatesDisp, err := toIUpdateCollection(updates)
-	if err != nil {
-		return nil, err
-	}
-	if _, err = oleutil.PutProperty(iUpdateDownloader.disp, "Updates", updatesDisp); err != nil {
+// Download2 starts a synchronous download of the specified type of content.
+// (IUpdateDownloaderEx)
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdatedownloaderex-download2
+func (iUpdateDownloader *IUpdateDownloader) Download2(updates []*IUpdate, downloadType int32) (*IDownloadResult, error) {
+	if err := iUpdateDownloader.PutUpdates(updates); err != nil {
 		return nil, err
 	}
 
-	jobDisp, err := toIDispatchErr(oleutil.CallMethod(iUpdateDownloader.disp, "BeginDownload", newNoopCallback(), newNoopCallback(), nil))
+	downloadResultDisp, err := toIDispatchErr(oleutil.CallMethod(iUpdateDownloader.disp, "Download2", downloadType))
+	if err != nil {
+		return nil, err
+	}
+	return toIDownloadResult(downloadResultDisp)
+}
+
+// BeginDownload begins an asynchronous download of the content files associated with the updates.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdatedownloader-begindownload
+func (iUpdateDownloader *IUpdateDownloader) BeginDownload(updates []*IUpdate) (*IDownloadJob, error) {
+	return iUpdateDownloader.BeginDownloadWithState(updates, nil)
+}
+
+// BeginDownloadWithState begins an asynchronous download carrying caller-defined
+// state retrievable through IDownloadJob.GetAsyncState.
+func (iUpdateDownloader *IUpdateDownloader) BeginDownloadWithState(updates []*IUpdate, state interface{}) (*IDownloadJob, error) {
+	if err := iUpdateDownloader.PutUpdates(updates); err != nil {
+		return nil, err
+	}
+
+	jobDisp, err := toIDispatchErr(oleutil.CallMethod(iUpdateDownloader.disp, "BeginDownload", newNoopCallback(), newNoopCallback(), state))
+	if err != nil {
+		return nil, err
+	}
+	return toIDownloadJob(jobDisp)
+}
+
+// BeginDownload2 begins an asynchronous download of the specified type of
+// content. (IUpdateDownloaderEx)
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdatedownloaderex-begindownload2
+func (iUpdateDownloader *IUpdateDownloader) BeginDownload2(updates []*IUpdate, downloadType int32) (*IDownloadJob, error) {
+	if err := iUpdateDownloader.PutUpdates(updates); err != nil {
+		return nil, err
+	}
+
+	jobDisp, err := toIDispatchErr(oleutil.CallMethod(iUpdateDownloader.disp, "BeginDownload2", downloadType, newNoopCallback(), newNoopCallback(), nil))
 	if err != nil {
 		return nil, err
 	}
@@ -132,5 +160,19 @@ func (iUpdateDownloader *IUpdateDownloader) PutPriority(value int32) error {
 		return err
 	}
 	iUpdateDownloader.Priority = value
+	return nil
+}
+
+// PutUpdates sets the collection of updates to download.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdatedownloader-put_updates
+func (iUpdateDownloader *IUpdateDownloader) PutUpdates(updates []*IUpdate) error {
+	updatesDisp, err := toIUpdateCollection(updates)
+	if err != nil {
+		return err
+	}
+	if _, err = oleutil.PutProperty(iUpdateDownloader.disp, "Updates", updatesDisp); err != nil {
+		return err
+	}
+	iUpdateDownloader.Updates = updates
 	return nil
 }

@@ -102,6 +102,23 @@ func (sc *IStringCollection) RemoveAt(index int32) error {
 	return err
 }
 
+// Copy creates a shallow copy of the string collection.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-istringcollection-copy
+func (sc *IStringCollection) Copy() (*IStringCollection, error) {
+	copyDisp, err := toIDispatchErr(oleutil.CallMethod(sc.disp, "Copy"))
+	if err != nil {
+		return nil, err
+	}
+	return toIStringCollection(copyDisp)
+}
+
+// PutItem replaces the string at the specified index.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-istringcollection-put_item
+func (sc *IStringCollection) PutItem(index int32, value string) error {
+	_, err := oleutil.PutProperty(sc.disp, "Item", index, value)
+	return err
+}
+
 // ToSlice converts the collection to a Go string slice.
 func (sc *IStringCollection) ToSlice() ([]string, error) {
 	result := make([]string, sc.Count)

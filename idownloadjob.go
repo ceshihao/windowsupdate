@@ -84,3 +84,16 @@ func (j *IDownloadJob) GetProgress() (*IDownloadProgress, error) {
 	}
 	return toIDownloadProgress(progressDisp)
 }
+
+// GetAsyncState reads the caller-defined state passed to BeginDownload.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-idownloadjob-get_asyncstate
+func (j *IDownloadJob) GetAsyncState() (interface{}, error) {
+	result, err := oleutil.GetProperty(j.disp, "AsyncState")
+	if err != nil {
+		return nil, err
+	}
+	if result == nil {
+		return nil, nil
+	}
+	return result.Value(), nil
+}

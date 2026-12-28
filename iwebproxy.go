@@ -68,3 +68,86 @@ func toIWebProxy(webProxyDisp *ole.IDispatch) (*IWebProxy, error) {
 
 	return iWebProxy, nil
 }
+
+// PutAddress sets the address of the proxy server.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iwebproxy-put_address
+func (iWebProxy *IWebProxy) PutAddress(value string) error {
+	if _, err := oleutil.PutProperty(iWebProxy.disp, "Address", value); err != nil {
+		return err
+	}
+	iWebProxy.Address = value
+	return nil
+}
+
+// PutAutoDetect sets whether the proxy settings are automatically detected.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iwebproxy-put_autodetect
+func (iWebProxy *IWebProxy) PutAutoDetect(value bool) error {
+	if _, err := oleutil.PutProperty(iWebProxy.disp, "AutoDetect", value); err != nil {
+		return err
+	}
+	iWebProxy.AutoDetect = value
+	return nil
+}
+
+// PutBypassList sets the list of addresses that bypass the proxy server.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iwebproxy-put_bypasslist
+func (iWebProxy *IWebProxy) PutBypassList(values []string) error {
+	collection, err := NewStringCollection()
+	if err != nil {
+		return err
+	}
+	for _, value := range values {
+		if _, err = collection.Add(value); err != nil {
+			return err
+		}
+	}
+	if _, err = oleutil.PutProperty(iWebProxy.disp, "BypassList", collection.disp); err != nil {
+		return err
+	}
+	iWebProxy.BypassList = values
+	return nil
+}
+
+// PutBypassProxyOnLocal sets whether the proxy is bypassed for local addresses.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iwebproxy-put_bypassproxyonlocal
+func (iWebProxy *IWebProxy) PutBypassProxyOnLocal(value bool) error {
+	if _, err := oleutil.PutProperty(iWebProxy.disp, "BypassProxyOnLocal", value); err != nil {
+		return err
+	}
+	iWebProxy.BypassProxyOnLocal = value
+	return nil
+}
+
+// PutUserName sets the user name for proxy authentication.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iwebproxy-put_username
+func (iWebProxy *IWebProxy) PutUserName(value string) error {
+	if _, err := oleutil.PutProperty(iWebProxy.disp, "UserName", value); err != nil {
+		return err
+	}
+	iWebProxy.UserName = value
+	return nil
+}
+
+// SetPassword sets the password for proxy authentication. The password is
+// write-only and is never exposed as a property.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iwebproxy-setpassword
+func (iWebProxy *IWebProxy) SetPassword(value string) error {
+	_, err := oleutil.CallMethod(iWebProxy.disp, "SetPassword", value)
+	return err
+}
+
+// PromptForCredentials prompts the user for proxy credentials. parentWindow
+// may be nil when no owner window is available.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iwebproxy-promptforcredentials
+func (iWebProxy *IWebProxy) PromptForCredentials(parentWindow *ole.IDispatch, title string) error {
+	_, err := oleutil.CallMethod(iWebProxy.disp, "PromptForCredentials", parentWindow, title)
+	return err
+}
+
+// PromptForCredentialsFromHwnd prompts the user for proxy credentials using a
+// window handle as the owner of the dialog.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iwebproxy-promptforcredentialsfromhwnd
+func (iWebProxy *IWebProxy) PromptForCredentialsFromHwnd(parentWindow uintptr, title string) error {
+	_, err := oleutil.CallMethod(iWebProxy.disp, "PromptForCredentialsFromHwnd", uint64(parentWindow), title)
+	return err
+}

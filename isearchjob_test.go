@@ -54,4 +54,16 @@ func TestISearchJob_Methods_NilDispatch(t *testing.T) {
 		defer func() { _ = recover() }()
 		_ = job.RequestAbort()
 	}()
+
+	// GetIsCompleted
+	func() {
+		defer func() { _ = recover() }()
+		_, _ = job.GetIsCompleted()
+	}()
+
+	// GetAsyncState
+	func() {
+		defer func() { _ = recover() }()
+		_, _ = job.GetAsyncState()
+	}()
 }
