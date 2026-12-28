@@ -17,6 +17,7 @@ limitations under the License.
 package windowsupdate
 
 import (
+	"runtime"
 	"testing"
 	"time"
 	"unsafe"
@@ -1029,7 +1030,10 @@ func TestToIUpdateInstaller_MockOptionalPropertiesAbsent(t *testing.T) {
 }
 
 func TestIUpdateInstaller_MockMethods(t *testing.T) {
-	// Install/PutUpdates build a real Microsoft.Update.UpdateColl via COM.
+	// Install/Uninstall/PutUpdates build a real Microsoft.Update.UpdateColl
+	// via COM, so COM must be initialized on this (locked) OS thread.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	ole.CoInitialize(0)
 	defer ole.CoUninitialize()
 	f := &mockFixture{}
@@ -1152,6 +1156,8 @@ func TestIUpdateInstaller_MockMethods(t *testing.T) {
 
 func TestIUpdateDownloader_MockMethods(t *testing.T) {
 	// Download/PutUpdates build a real Microsoft.Update.UpdateColl via COM.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	ole.CoInitialize(0)
 	defer ole.CoUninitialize()
 	f := &mockFixture{}
@@ -1740,6 +1746,8 @@ func TestToWindowsDriverUpdate_MockNonDriver(t *testing.T) {
 
 func TestIWebProxy_MockSetters(t *testing.T) {
 	// PutBypassList builds a real Microsoft.Update.StringColl via COM.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	ole.CoInitialize(0)
 	defer ole.CoUninitialize()
 	f := &mockFixture{}
@@ -2096,6 +2104,8 @@ func TestCallbackArgs_Mock(t *testing.T) {
 
 func TestIInstallationAgent_MockMethods(t *testing.T) {
 	// NewStringCollection builds a real Microsoft.Update.StringColl via COM.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	ole.CoInitialize(0)
 	defer ole.CoUninitialize()
 	f := &mockFixture{}
@@ -2143,6 +2153,8 @@ func TestIInstallationAgent_MockMethods(t *testing.T) {
 }
 
 func TestNewInstallationAgent_LiveCOM(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	ole.CoInitialize(0)
 	defer ole.CoUninitialize()
 	agent, err := NewInstallationAgent()
