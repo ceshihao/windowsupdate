@@ -96,6 +96,8 @@ func (iWebProxy *IWebProxy) PutBypassList(values []string) error {
 	if err != nil {
 		return err
 	}
+	// WUA keeps its own reference to the collection, so drop the temporary one.
+	defer collection.disp.Release()
 	for _, value := range values {
 		if _, err = collection.Add(value); err != nil {
 			return err
