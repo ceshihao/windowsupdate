@@ -17,6 +17,7 @@ limitations under the License.
 package windowsupdate
 
 import (
+	"math"
 	"testing"
 
 	"github.com/go-ole/go-ole"
@@ -719,5 +720,44 @@ func TestIUpdateLockdown_ErrorPaths(t *testing.T) {
 	l := &IUpdateLockdown{unknown: &ole.IUnknown{}}
 	if err := l.LockDown(UpdateLockdownOptionUloForWebsiteAccess); err == nil {
 		t.Error("LockDown should fail on non-windows platforms")
+	}
+}
+
+// WUA returns LCID/ULONG properties (for example IUpdateSession.UserLocale)
+// as VT_UI4, so the variant converters must handle every numeric VARIANT type
+// instead of panicking on a single Go type.
+func TestVariantNumericConverters(t *testing.T) {
+	if got := variantToInt32(&ole.VARIANT{VT: ole.VT_UI4, Val: 1033}); got != 1033 {
+		t.Errorf("variantToInt32(VT_UI4) = %d, want 1033", got)
+	}
+	if got := variantToInt32(&ole.VARIANT{VT: ole.VT_I4, Val: -1}); got != -1 {
+		t.Errorf("variantToInt32(VT_I4) = %d, want -1", got)
+	}
+	if got := variantToInt32(&ole.VARIANT{VT: ole.VT_I8, Val: 7}); got != 7 {
+		t.Errorf("variantToInt32(VT_I8) = %d, want 7", got)
+	}
+	if got := variantToInt64(&ole.VARIANT{VT: ole.VT_UI8, Val: 5}); got != 5 {
+		t.Errorf("variantToInt64(VT_UI8) = %d, want 5", got)
+	}
+	if got := variantToInt64(&ole.VARIANT{VT: ole.VT_I4, Val: 42}); got != 42 {
+		t.Errorf("variantToInt64(VT_I4) = %d, want 42", got)
+	}
+	if got := variantToInt64(&ole.VARIANT{VT: ole.VT_UI4, Val: 9}); got != 9 {
+		t.Errorf("variantToInt64(VT_UI4) = %d, want 9", got)
+	}
+	if got := variantToFloat64(&ole.VARIANT{VT: ole.VT_R4, Val: int64(math.Float32bits(1.5))}); got != 1.5 {
+		t.Errorf("variantToFloat64(VT_R4) = %v, want 1.5", got)
+	}
+	if got := variantToFloat32(&ole.VARIANT{VT: ole.VT_R8, Val: int64(math.Float64bits(2.5))}); got != 2.5 {
+		t.Errorf("variantToFloat32(VT_R8) = %v, want 2.5", got)
+	}
+	if got := variantToString(&ole.VARIANT{VT: ole.VT_I4, Val: 1}); got != "" {
+		t.Errorf("variantToString(VT_I4) = %q, want empty string", got)
+	}
+	if got := variantToBool(&ole.VARIANT{VT: ole.VT_I4, Val: 1}); got {
+		t.Error("variantToBool(VT_I4) = true, want false")
+	}
+	if got := variantToTime(&ole.VARIANT{VT: ole.VT_I4, Val: 1}); got != nil {
+		t.Errorf("variantToTime(VT_I4) = %v, want nil", got)
 	}
 }

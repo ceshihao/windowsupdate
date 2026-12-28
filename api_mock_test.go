@@ -1029,6 +1029,9 @@ func TestToIUpdateInstaller_MockOptionalPropertiesAbsent(t *testing.T) {
 }
 
 func TestIUpdateInstaller_MockMethods(t *testing.T) {
+	// Install/PutUpdates build a real Microsoft.Update.UpdateColl via COM.
+	ole.CoInitialize(0)
+	defer ole.CoUninitialize()
 	f := &mockFixture{}
 	defer f.cleanup()
 	resultMock := f.installationResultMock()
@@ -1148,6 +1151,9 @@ func TestIUpdateInstaller_MockMethods(t *testing.T) {
 }
 
 func TestIUpdateDownloader_MockMethods(t *testing.T) {
+	// Download/PutUpdates build a real Microsoft.Update.UpdateColl via COM.
+	ole.CoInitialize(0)
+	defer ole.CoUninitialize()
 	f := &mockFixture{}
 	defer f.cleanup()
 	resultMock := f.downloadResultMock()
@@ -1733,6 +1739,9 @@ func TestToWindowsDriverUpdate_MockNonDriver(t *testing.T) {
 }
 
 func TestIWebProxy_MockSetters(t *testing.T) {
+	// PutBypassList builds a real Microsoft.Update.StringColl via COM.
+	ole.CoInitialize(0)
+	defer ole.CoUninitialize()
 	f := &mockFixture{}
 	defer f.cleanup()
 	proxyMock := f.add(map[string]interface{}{
@@ -2086,6 +2095,9 @@ func TestCallbackArgs_Mock(t *testing.T) {
 }
 
 func TestIInstallationAgent_MockMethods(t *testing.T) {
+	// NewStringCollection builds a real Microsoft.Update.StringColl via COM.
+	ole.CoInitialize(0)
+	defer ole.CoUninitialize()
 	f := &mockFixture{}
 	defer f.cleanup()
 	agentMock := f.add(map[string]interface{}{"RecordInstallationResult": nil})
@@ -2131,6 +2143,8 @@ func TestIInstallationAgent_MockMethods(t *testing.T) {
 }
 
 func TestNewInstallationAgent_LiveCOM(t *testing.T) {
+	ole.CoInitialize(0)
+	defer ole.CoUninitialize()
 	agent, err := NewInstallationAgent()
 	if err != nil {
 		t.Skipf("InstallationAgent COM object unavailable in this environment: %v", err)
