@@ -1,5 +1,8 @@
 # WindowsUpdate
 
+[![Windows Go Test](https://github.com/ceshihao/windowsupdate/actions/workflows/windows-test.yml/badge.svg?branch=master)](https://github.com/ceshihao/windowsupdate/actions/workflows/windows-test.yml?query=branch%3Amaster)
+[![codecov](https://codecov.io/gh/ceshihao/windowsupdate/branch/master/graph/badge.svg)](https://codecov.io/gh/ceshihao/windowsupdate)
+
 A Go binding for the [Windows Update Agent (WUA) API](https://docs.microsoft.com/en-us/windows/win32/wua_sdk/portal-client), built on [go-ole](https://github.com/go-ole/go-ole).
 
 This package exposes common WUA COM types as Go structs, including updates, searchers, installers, downloaders, sessions, service managers, automatic-update settings, history entries, categories, and driver updates.
