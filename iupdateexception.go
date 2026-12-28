@@ -23,7 +23,7 @@ import (
 type IUpdateException struct {
 	disp    *ole.IDispatch
 	Context int32 // enum https://docs.microsoft.com/en-us/windows/win32/api/wuapi/ne-wuapi-updateexceptioncontext
-	HResult int64
+	HResult int32
 	Message string
 }
 
@@ -60,7 +60,7 @@ func toIUpdateException(updateExceptionDisp *ole.IDispatch) (*IUpdateException, 
 		return nil, err
 	}
 
-	if iUpdateException.HResult, err = toInt64Err(oleutil.GetProperty(updateExceptionDisp, "HResult")); err != nil {
+	if iUpdateException.HResult, err = toInt32Err(oleutil.GetProperty(updateExceptionDisp, "HResult")); err != nil {
 		return nil, err
 	}
 

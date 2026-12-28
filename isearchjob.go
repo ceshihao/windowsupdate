@@ -54,3 +54,24 @@ func (j *ISearchJob) RequestAbort() error {
 	_, err := oleutil.CallMethod(j.disp, "RequestAbort")
 	return err
 }
+
+// GetIsCompleted reads the live IsCompleted property of the search job. Unlike the
+// IsCompleted struct field (captured once at construction time), this reflects the
+// current state and is the authoritative completion signal for the async search.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-isearchjob-get_iscompleted
+func (j *ISearchJob) GetIsCompleted() (bool, error) {
+	return toBoolErr(oleutil.GetProperty(j.disp, "IsCompleted"))
+}
+
+// GetAsyncState reads the caller-defined state passed to BeginSearch.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-isearchjob-get_asyncstate
+func (j *ISearchJob) GetAsyncState() (interface{}, error) {
+	result, err := oleutil.GetProperty(j.disp, "AsyncState")
+	if err != nil {
+		return nil, err
+	}
+	if result == nil {
+		return nil, nil
+	}
+	return result.Value(), nil
+}

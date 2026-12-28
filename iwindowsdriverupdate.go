@@ -90,7 +90,31 @@ func (u *IUpdate) ToWindowsDriverUpdate() (*IWindowsDriverUpdate, error) {
 		wdu.WindowsDriverUpdateEntries, _ = toIWindowsDriverUpdateEntries(entriesDisp)
 	}
 
+	// IWindowsDriverUpdate2/3/5 properties (may fail on older systems)
+	populateDriverUpdateOptionalFields(wdu, u.disp)
+
 	return wdu, nil
+}
+
+// populateDriverUpdateOptionalFields fills the IWindowsDriverUpdate2/3/5
+// properties with best-effort reads, leaving fields at their zero values when
+// the running Windows Update Agent does not support them.
+func populateDriverUpdateOptionalFields(wdu *IWindowsDriverUpdate, disp *ole.IDispatch) {
+	if rebootRequired, err := toBoolErr(oleutil.GetProperty(disp, "RebootRequired")); err == nil {
+		wdu.RebootRequired2 = rebootRequired
+	}
+	if isPresent, err := toBoolErr(oleutil.GetProperty(disp, "IsPresent")); err == nil {
+		wdu.IsPresent2 = isPresent
+	}
+	if browseOnly, err := toBoolErr(oleutil.GetProperty(disp, "BrowseOnly")); err == nil {
+		wdu.BrowseOnly2 = browseOnly
+	}
+	if autoDownload, err := toInt32Err(oleutil.GetProperty(disp, "AutoDownload")); err == nil {
+		wdu.AutoDownload2 = autoDownload
+	}
+	if autoSelection, err := toInt32Err(oleutil.GetProperty(disp, "AutoSelection")); err == nil {
+		wdu.AutoSelection2 = autoSelection
+	}
 }
 
 // IWindowsDriverUpdateEntry contains the properties that are available to a Windows driver update entry.

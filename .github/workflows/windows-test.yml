@@ -93,5 +93,9 @@ jobs:
       - name: Build examples
         shell: bash
         run: |
-          cd examples/query_update_history && go build .
-          cd ../install_updates && go build .
+          for example in examples/*/; do
+            if [ -f "$example/go.mod" ]; then
+              echo "Building example $example"
+              (cd "$example" && go build .)
+            fi
+          done

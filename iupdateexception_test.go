@@ -18,13 +18,15 @@ import "testing"
 func TestIUpdateException_StructureFields(t *testing.T) {
 	exception := &IUpdateException{
 		Context: UpdateExceptionContextUecGeneral,
-		HResult: 0x80070005,
+		HResult: -2147024891, // int32 representation of 0x80070005 (E_ACCESSDENIED)
 		Message: "Access denied",
 	}
+	// WUA declares HResult as LONG (int32); this assignment must compile.
+	var hresult int32 = exception.HResult
 	if exception.Context != UpdateExceptionContextUecGeneral {
 		t.Errorf("Context not set correctly")
 	}
-	if exception.HResult != 0x80070005 {
+	if hresult != -2147024891 {
 		t.Errorf("HResult not set correctly, got %d", exception.HResult)
 	}
 	if exception.Message != "Access denied" {

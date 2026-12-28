@@ -23,6 +23,8 @@ import (
 type IUpdateDownloadContent struct {
 	disp        *ole.IDispatch
 	DownloadUrl string
+	// IUpdateDownloadContent2 properties
+	IsDeltaCompressedContent bool
 }
 
 func toIUpdateDownloadContents(updateDownloadContentsDisp *ole.IDispatch) ([]*IUpdateDownloadContent, error) {
@@ -56,6 +58,11 @@ func toIUpdateDownloadContent(updateDownloadContentDisp *ole.IDispatch) (*IUpdat
 
 	if iUpdateDownloadContent.DownloadUrl, err = toStringErr(oleutil.GetProperty(updateDownloadContentDisp, "DownloadUrl")); err != nil {
 		return nil, err
+	}
+
+	// IUpdateDownloadContent2 properties (may fail on older systems)
+	if isDeltaCompressed, err := toBoolErr(oleutil.GetProperty(updateDownloadContentDisp, "IsDeltaCompressedContent")); err == nil {
+		iUpdateDownloadContent.IsDeltaCompressedContent = isDeltaCompressed
 	}
 
 	return iUpdateDownloadContent, nil

@@ -26,6 +26,26 @@ func toIDispatchErr(result *ole.VARIANT, err error) (*ole.IDispatch, error) {
 	return variantToIDispatch(result), nil
 }
 
+// toByteSliceErr converts a VARIANT holding a SAFEARRAY of bytes (VT_ARRAY|VT_UI1)
+// into a []byte. Empty/null/non-array variants convert to nil.
+func toByteSliceErr(result *ole.VARIANT, err error) ([]byte, error) {
+	if err != nil {
+		return nil, err
+	}
+	return variantToByteSlice(result), nil
+}
+
+func variantToByteSlice(result *ole.VARIANT) []byte {
+	if result == nil || result.VT&ole.VT_ARRAY == 0 {
+		return nil
+	}
+	arr := result.ToArray()
+	if arr == nil {
+		return nil
+	}
+	return arr.ToByteArray()
+}
+
 func toInt64Err(result *ole.VARIANT, err error) (int64, error) {
 	if err != nil {
 		return 0, err

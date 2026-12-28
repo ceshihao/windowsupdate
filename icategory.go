@@ -33,7 +33,35 @@ type ICategory struct {
 	Updates     []*IUpdate
 }
 
+// conversionState caches in-flight conversions keyed by dispatch pointer so
+// cyclic object graphs (category Parent/Children/Updates <-> update Categories)
+// terminate. Objects are registered before their properties are read, so a
+// cycle resolves to the same struct, which is fully populated by the time the
+// top-level conversion returns.
+type conversionState struct {
+	categories map[*ole.IDispatch]*ICategory
+	updates    map[*ole.IDispatch]*IUpdate
+	depth      int
+}
+
+// maxConversionDepth backstops cycles where COM hands out fresh dispatch
+// pointers for the same logical object on each property read, which the
+// pointer-keyed cache cannot detect. At the cap a bare partial object is
+// returned (and not cached) instead of recursing further.
+const maxConversionDepth = 32
+
+func newConversionState() *conversionState {
+	return &conversionState{
+		categories: make(map[*ole.IDispatch]*ICategory),
+		updates:    make(map[*ole.IDispatch]*IUpdate),
+	}
+}
+
 func toICategories(categoriesDisp *ole.IDispatch) ([]*ICategory, error) {
+	return toICategoriesWithState(categoriesDisp, newConversionState())
+}
+
+func toICategoriesWithState(categoriesDisp *ole.IDispatch, state *conversionState) ([]*ICategory, error) {
 	count, err := toInt32Err(oleutil.GetProperty(categoriesDisp, "Count"))
 	if err != nil {
 		return nil, err
@@ -46,7 +74,7 @@ func toICategories(categoriesDisp *ole.IDispatch) ([]*ICategory, error) {
 			return nil, err
 		}
 
-		category, err := toICategory(categoryDisp)
+		category, err := toICategoryWithState(categoryDisp, state)
 		if err != nil {
 			return nil, err
 		}
@@ -57,10 +85,25 @@ func toICategories(categoriesDisp *ole.IDispatch) ([]*ICategory, error) {
 }
 
 func toICategory(categoryDisp *ole.IDispatch) (*ICategory, error) {
-	var err error
-	iCategory := &ICategory{
-		disp: categoryDisp,
+	return toICategoryWithState(categoryDisp, newConversionState())
+}
+
+func toICategoryWithState(categoryDisp *ole.IDispatch, state *conversionState) (*ICategory, error) {
+	if categoryDisp == nil {
+		return nil, nil
 	}
+	if cached, ok := state.categories[categoryDisp]; ok {
+		return cached, nil
+	}
+	iCategory := &ICategory{disp: categoryDisp}
+	if state.depth >= maxConversionDepth {
+		return iCategory, nil
+	}
+	state.categories[categoryDisp] = iCategory
+	state.depth++
+	defer func() { state.depth-- }()
+
+	var err error
 
 	if iCategory.CategoryID, err = toStringErr(oleutil.GetProperty(categoryDisp, "CategoryID")); err != nil {
 		return nil, err
@@ -71,7 +114,7 @@ func toICategory(categoryDisp *ole.IDispatch) (*ICategory, error) {
 		return nil, err
 	}
 	if childrenDisp != nil {
-		if iCategory.Children, err = toICategories(childrenDisp); err != nil {
+		if iCategory.Children, err = toICategoriesWithState(childrenDisp, state); err != nil {
 			return nil, err
 		}
 	}
@@ -98,33 +141,29 @@ func toICategory(categoryDisp *ole.IDispatch) (*ICategory, error) {
 		return nil, err
 	}
 
-	/*
-		parentDisp, err := toIDispatchErr(oleutil.GetProperty(categoryDisp, "Parent"))
-		if err != nil {
+	parentDisp, err := toIDispatchErr(oleutil.GetProperty(categoryDisp, "Parent"))
+	if err != nil {
+		return nil, err
+	}
+	if parentDisp != nil {
+		if iCategory.Parent, err = toICategoryWithState(parentDisp, state); err != nil {
 			return nil, err
 		}
-		if parentDisp != nil {
-			if iCategory.Parent, err = toICategory(parentDisp); err != nil {
-				return nil, err
-			}
-		}
-	*/
+	}
 
 	if iCategory.Type, err = toStringErr(oleutil.GetProperty(categoryDisp, "Type")); err != nil {
 		return nil, err
 	}
 
-	/*
-		updatesDisp, err := toIDispatchErr(oleutil.GetProperty(categoryDisp, "Updates"))
-		if err != nil {
+	updatesDisp, err := toIDispatchErr(oleutil.GetProperty(categoryDisp, "Updates"))
+	if err != nil {
+		return nil, err
+	}
+	if updatesDisp != nil {
+		if iCategory.Updates, err = toIUpdatesWithState(updatesDisp, state); err != nil {
 			return nil, err
 		}
-		if updatesDisp != nil {
-			if iCategory.Updates, err = toIUpdates(updatesDisp); err != nil {
-				return nil, err
-			}
-		}
-	*/
+	}
 
 	return iCategory, nil
 }

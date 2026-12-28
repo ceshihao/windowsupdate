@@ -97,6 +97,12 @@ func toIUpdateService(disp *ole.IDispatch) (*IUpdateService, error) {
 		return nil, err
 	}
 
+	// ContentValidationCert is a VARIANT holding a SAFEARRAY of bytes; it may
+	// be empty for services that do not use cab validation.
+	if cert, err := toByteSliceErr(oleutil.GetProperty(disp, "ContentValidationCert")); err == nil {
+		s.ContentValidationCert = cert
+	}
+
 	// IUpdateService2 property
 	if isDefault, err := toBoolErr(oleutil.GetProperty(disp, "IsDefaultAUService")); err == nil {
 		s.IsDefaultAUService = isDefault

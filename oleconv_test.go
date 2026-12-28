@@ -394,13 +394,13 @@ func TestStructureFields(t *testing.T) {
 	t.Run("IUpdateException", func(t *testing.T) {
 		r := &IUpdateException{
 			Context: UpdateExceptionContextUecGeneral,
-			HResult: 0x80070005,
+			HResult: -2147024891, // int32 representation of 0x80070005
 			Message: "Access denied",
 		}
 		if r.Context != UpdateExceptionContextUecGeneral {
 			t.Errorf("Context not set correctly")
 		}
-		if r.HResult != 0x80070005 {
+		if r.HResult != -2147024891 {
 			t.Errorf("HResult not set correctly")
 		}
 		if r.Message != "Access denied" {

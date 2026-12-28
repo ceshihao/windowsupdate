@@ -62,6 +62,7 @@ type IUpdate struct {
 	SupersededUpdateIDs             []string
 	SupportUrl                      string
 	Title                           string
+	Type                            int32 // enum https://learn.microsoft.com/en-us/windows/win32/api/wuapi/ne-wuapi-updatetype
 	UninstallationBehavior          *IInstallationBehavior
 	UninstallationNotes             string
 	UninstallationSteps             []string
@@ -79,6 +80,10 @@ type IUpdate struct {
 }
 
 func toIUpdates(updatesDisp *ole.IDispatch) ([]*IUpdate, error) {
+	return toIUpdatesWithState(updatesDisp, newConversionState())
+}
+
+func toIUpdatesWithState(updatesDisp *ole.IDispatch, state *conversionState) ([]*IUpdate, error) {
 	count, err := toInt32Err(oleutil.GetProperty(updatesDisp, "Count"))
 	if err != nil {
 		return nil, err
@@ -91,7 +96,7 @@ func toIUpdates(updatesDisp *ole.IDispatch) ([]*IUpdate, error) {
 			return nil, err
 		}
 
-		update, err := toIUpdate(updateDisp)
+		update, err := toIUpdateWithState(updateDisp, state)
 		if err != nil {
 			return nil, err
 		}
@@ -134,10 +139,25 @@ func toIUpdatesIdentities(updatesDisp *ole.IDispatch) ([]*IUpdateIdentity, error
 }
 
 func toIUpdate(updateDisp *ole.IDispatch) (*IUpdate, error) {
-	var err error
-	iUpdate := &IUpdate{
-		disp: updateDisp,
+	return toIUpdateWithState(updateDisp, newConversionState())
+}
+
+func toIUpdateWithState(updateDisp *ole.IDispatch, state *conversionState) (*IUpdate, error) {
+	if updateDisp == nil {
+		return nil, nil
 	}
+	if cached, ok := state.updates[updateDisp]; ok {
+		return cached, nil
+	}
+	iUpdate := &IUpdate{disp: updateDisp}
+	if state.depth >= maxConversionDepth {
+		return iUpdate, nil
+	}
+	state.updates[updateDisp] = iUpdate
+	state.depth++
+	defer func() { state.depth-- }()
+
+	var err error
 
 	if iUpdate.AutoSelectOnWebSites, err = toBoolErr(oleutil.GetProperty(updateDisp, "AutoSelectOnWebSites")); err != nil {
 		return nil, err
@@ -162,7 +182,7 @@ func toIUpdate(updateDisp *ole.IDispatch) (*IUpdate, error) {
 		return nil, err
 	}
 	if categoriesDisp != nil {
-		if iUpdate.Categories, err = toICategories(categoriesDisp); err != nil {
+		if iUpdate.Categories, err = toICategoriesWithState(categoriesDisp, state); err != nil {
 			return nil, err
 		}
 	}
@@ -327,6 +347,10 @@ func toIUpdate(updateDisp *ole.IDispatch) (*IUpdate, error) {
 		return nil, err
 	}
 
+	if iUpdate.Type, err = toInt32Err(oleutil.GetProperty(updateDisp, "Type")); err != nil {
+		return nil, err
+	}
+
 	uninstallationBehaviorDisp, err := toIDispatchErr(oleutil.GetProperty(updateDisp, "UninstallationBehavior"))
 	if err != nil {
 		return nil, err
@@ -403,9 +427,32 @@ func (iUpdate *IUpdate) AcceptEula() error {
 }
 
 // CopyToCache copies the contents of an update to the Windows Update Agent (WUA) cache. (IUpdate2)
+// files may be nil to copy from the original update source locations.
 // https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdate2-copytocache
 func (iUpdate *IUpdate) CopyToCache(files *IStringCollection) error {
-	_, err := oleutil.CallMethod(iUpdate.disp, "CopyToCache", files.disp)
+	var filesDisp *ole.IDispatch
+	if files != nil {
+		filesDisp = files.disp
+	}
+	_, err := oleutil.CallMethod(iUpdate.disp, "CopyToCache", filesDisp)
+	return err
+}
+
+// CopyFromCache copies the contents of an update from the WUA cache to the
+// specified path, optionally extracting .cab files.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdate-copyfromcache
+func (iUpdate *IUpdate) CopyFromCache(path string, toExtractCabFiles bool) error {
+	_, err := oleutil.CallMethod(iUpdate.disp, "CopyFromCache", path, toExtractCabFiles)
+	return err
+}
+
+// PutIsHidden sets whether the update is hidden from the list of available updates.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdate-put_ishidden
+func (iUpdate *IUpdate) PutIsHidden(value bool) error {
+	_, err := oleutil.PutProperty(iUpdate.disp, "IsHidden", value)
+	if err == nil {
+		iUpdate.IsHidden = value
+	}
 	return err
 }
 

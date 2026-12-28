@@ -21,16 +21,18 @@ import (
 // IUpdateInstaller installs or uninstalls updates from or onto a computer.
 // https://docs.microsoft.com/en-us/windows/win32/api/wuapi/nn-wuapi-iupdateinstaller
 type IUpdateInstaller struct {
-	disp                *ole.IDispatch
-	AllowSourcePrompts  bool
-	ClientApplicationID string
-	IsBusy              bool
-	IsForced            bool
-	ForceQuiet          bool
-	// ParentHwnd                       HWND
-	// ParentWindow                     IUnknown
+	disp                             *ole.IDispatch
+	AllowSourcePrompts               bool
+	ClientApplicationID              string
+	IsBusy                           bool
+	IsForced                         bool
+	ForceQuiet                       bool
+	ParentHwnd                       uintptr
+	ParentWindow                     *ole.IUnknown
 	RebootRequiredBeforeInstallation bool
 	Updates                          []*IUpdate
+	// IUpdateInstaller3 properties
+	AttemptCloseAppsIfNecessary bool
 }
 
 func toIUpdateInstaller(updateInstallerDisp *ole.IDispatch) (*IUpdateInstaller, error) {
@@ -73,17 +75,44 @@ func toIUpdateInstaller(updateInstallerDisp *ole.IDispatch) (*IUpdateInstaller, 
 		}
 	}
 
+	// ParentHwnd/ParentWindow are optional and may be unset (VT_EMPTY) or
+	// unavailable; keep zero values in that case.
+	if hwndResult, err := oleutil.GetProperty(updateInstallerDisp, "ParentHwnd"); err == nil && hwndResult != nil {
+		switch v := hwndResult.Value().(type) {
+		case int64:
+			iUpdateInstaller.ParentHwnd = uintptr(v)
+		case uint64:
+			iUpdateInstaller.ParentHwnd = uintptr(v)
+		case int32:
+			iUpdateInstaller.ParentHwnd = uintptr(v)
+		case uint32:
+			iUpdateInstaller.ParentHwnd = uintptr(v)
+		case uintptr:
+			iUpdateInstaller.ParentHwnd = v
+		case int:
+			iUpdateInstaller.ParentHwnd = uintptr(v)
+		case uint:
+			iUpdateInstaller.ParentHwnd = uintptr(v)
+		}
+	}
+	if windowResult, err := oleutil.GetProperty(updateInstallerDisp, "ParentWindow"); err == nil && windowResult != nil {
+		if window, ok := windowResult.Value().(*ole.IUnknown); ok {
+			iUpdateInstaller.ParentWindow = window
+		}
+	}
+
+	// IUpdateInstaller3 properties (may fail on older systems)
+	if attemptCloseApps, err := toBoolErr(oleutil.GetProperty(updateInstallerDisp, "AttemptCloseAppsIfNecessary")); err == nil {
+		iUpdateInstaller.AttemptCloseAppsIfNecessary = attemptCloseApps
+	}
+
 	return iUpdateInstaller, nil
 }
 
 // Install starts a synchronous installation of the updates.
 // https://docs.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdateinstaller-install
 func (iUpdateInstaller *IUpdateInstaller) Install(updates []*IUpdate) (*IInstallationResult, error) {
-	updatesDisp, err := toIUpdateCollection(updates)
-	if err != nil {
-		return nil, err
-	}
-	if _, err = oleutil.PutProperty(iUpdateInstaller.disp, "Updates", updatesDisp); err != nil {
+	if err := iUpdateInstaller.PutUpdates(updates); err != nil {
 		return nil, err
 	}
 
@@ -129,11 +158,7 @@ func (iUpdateInstaller *IUpdateInstaller) PutIsForced(value bool) error {
 // Uninstall starts a synchronous uninstallation of the updates.
 // https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdateinstaller-uninstall
 func (iUpdateInstaller *IUpdateInstaller) Uninstall(updates []*IUpdate) (*IInstallationResult, error) {
-	updatesDisp, err := toIUpdateCollection(updates)
-	if err != nil {
-		return nil, err
-	}
-	if _, err = oleutil.PutProperty(iUpdateInstaller.disp, "Updates", updatesDisp); err != nil {
+	if err := iUpdateInstaller.PutUpdates(updates); err != nil {
 		return nil, err
 	}
 
@@ -147,15 +172,17 @@ func (iUpdateInstaller *IUpdateInstaller) Uninstall(updates []*IUpdate) (*IInsta
 // BeginInstall begins an asynchronous installation of the updates.
 // https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdateinstaller-begininstall
 func (iUpdateInstaller *IUpdateInstaller) BeginInstall(updates []*IUpdate) (*IInstallationJob, error) {
-	updatesDisp, err := toIUpdateCollection(updates)
-	if err != nil {
-		return nil, err
-	}
-	if _, err = oleutil.PutProperty(iUpdateInstaller.disp, "Updates", updatesDisp); err != nil {
+	return iUpdateInstaller.BeginInstallWithState(updates, nil)
+}
+
+// BeginInstallWithState begins an asynchronous installation carrying
+// caller-defined state retrievable through IInstallationJob.GetAsyncState.
+func (iUpdateInstaller *IUpdateInstaller) BeginInstallWithState(updates []*IUpdate, state interface{}) (*IInstallationJob, error) {
+	if err := iUpdateInstaller.PutUpdates(updates); err != nil {
 		return nil, err
 	}
 
-	jobDisp, err := toIDispatchErr(oleutil.CallMethod(iUpdateInstaller.disp, "BeginInstall", newNoopCallback(), newNoopCallback(), nil))
+	jobDisp, err := toIDispatchErr(oleutil.CallMethod(iUpdateInstaller.disp, "BeginInstall", newNoopCallback(), newNoopCallback(), state))
 	if err != nil {
 		return nil, err
 	}
@@ -175,15 +202,17 @@ func (iUpdateInstaller *IUpdateInstaller) EndInstall(installationJob *IInstallat
 // BeginUninstall begins an asynchronous uninstallation of the updates.
 // https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdateinstaller-beginuninstall
 func (iUpdateInstaller *IUpdateInstaller) BeginUninstall(updates []*IUpdate) (*IInstallationJob, error) {
-	updatesDisp, err := toIUpdateCollection(updates)
-	if err != nil {
-		return nil, err
-	}
-	if _, err = oleutil.PutProperty(iUpdateInstaller.disp, "Updates", updatesDisp); err != nil {
+	return iUpdateInstaller.BeginUninstallWithState(updates, nil)
+}
+
+// BeginUninstallWithState begins an asynchronous uninstallation carrying
+// caller-defined state retrievable through IInstallationJob.GetAsyncState.
+func (iUpdateInstaller *IUpdateInstaller) BeginUninstallWithState(updates []*IUpdate, state interface{}) (*IInstallationJob, error) {
+	if err := iUpdateInstaller.PutUpdates(updates); err != nil {
 		return nil, err
 	}
 
-	jobDisp, err := toIDispatchErr(oleutil.CallMethod(iUpdateInstaller.disp, "BeginUninstall", newNoopCallback(), newNoopCallback(), nil))
+	jobDisp, err := toIDispatchErr(oleutil.CallMethod(iUpdateInstaller.disp, "BeginUninstall", newNoopCallback(), newNoopCallback(), state))
 	if err != nil {
 		return nil, err
 	}
@@ -217,5 +246,74 @@ func (iUpdateInstaller *IUpdateInstaller) PutClientApplicationID(value string) e
 		return err
 	}
 	iUpdateInstaller.ClientApplicationID = value
+	return nil
+}
+
+// PutUpdates sets the collection of updates to install or uninstall.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdateinstaller-put_updates
+func (iUpdateInstaller *IUpdateInstaller) PutUpdates(updates []*IUpdate) error {
+	updatesDisp, err := toIUpdateCollection(updates)
+	if err != nil {
+		return err
+	}
+	if _, err = oleutil.PutProperty(iUpdateInstaller.disp, "Updates", updatesDisp); err != nil {
+		return err
+	}
+	iUpdateInstaller.Updates = updates
+	return nil
+}
+
+// RunWizard starts the installation wizard for the updates.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdateinstaller-runwizard
+func (iUpdateInstaller *IUpdateInstaller) RunWizard(dialogTitle string) (*IInstallationResult, error) {
+	resultDisp, err := toIDispatchErr(oleutil.CallMethod(iUpdateInstaller.disp, "RunWizard", dialogTitle))
+	if err != nil {
+		return nil, err
+	}
+	return toIInstallationResult(resultDisp)
+}
+
+// PutParentHwnd sets the handle of the parent window for modal dialogs.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdateinstaller-put_parenthwnd
+func (iUpdateInstaller *IUpdateInstaller) PutParentHwnd(value uintptr) error {
+	_, err := oleutil.PutProperty(iUpdateInstaller.disp, "ParentHwnd", uint64(value))
+	if err != nil {
+		return err
+	}
+	iUpdateInstaller.ParentHwnd = value
+	return nil
+}
+
+// PutParentWindow sets the parent window (IUnknown) for modal dialogs. Passing
+// nil clears the parent window.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdateinstaller-put_parentwindow
+func (iUpdateInstaller *IUpdateInstaller) PutParentWindow(value *ole.IUnknown) error {
+	var windowDisp *ole.IDispatch
+	if value != nil {
+		// go-ole's invoke only accepts *IDispatch for dispatch-typed arguments;
+		// QueryInterface performs the raw cast without dereferencing the object.
+		disp, err := value.QueryInterface(ole.IID_IDispatch)
+		if err != nil {
+			return err
+		}
+		windowDisp = disp
+	}
+	_, err := oleutil.PutProperty(iUpdateInstaller.disp, "ParentWindow", windowDisp)
+	if err != nil {
+		return err
+	}
+	iUpdateInstaller.ParentWindow = value
+	return nil
+}
+
+// PutAttemptCloseAppsIfNecessary sets whether the installer may close
+// applications that block installation. (IUpdateInstaller3)
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdateinstaller3-put_attemptcloseappsifnecessary
+func (iUpdateInstaller *IUpdateInstaller) PutAttemptCloseAppsIfNecessary(value bool) error {
+	_, err := oleutil.PutProperty(iUpdateInstaller.disp, "AttemptCloseAppsIfNecessary", value)
+	if err != nil {
+		return err
+	}
+	iUpdateInstaller.AttemptCloseAppsIfNecessary = value
 	return nil
 }

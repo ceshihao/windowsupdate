@@ -27,19 +27,20 @@ const (
 // DeploymentAction defines the action for which an update is eligible.
 // https://docs.microsoft.com/en-us/windows/win32/api/wuapi/ne-wuapi-deploymentaction
 const (
-	DeploymentActionDaNone int32 = iota
-	DeploymentActionDaDetection
-	DeploymentActionDaInstallation
-	DeploymentActionDaUninstallation
-	DeploymentActionDaOptionalInstallation
+	DeploymentActionDaNone                 int32 = 0
+	DeploymentActionDaInstallation         int32 = 1
+	DeploymentActionDaUninstallation       int32 = 2
+	DeploymentActionDaDetection            int32 = 3
+	DeploymentActionDaOptionalInstallation int32 = 4
 )
 
 // DownloadPriority defines the priority of a download.
 // https://docs.microsoft.com/en-us/windows/win32/api/wuapi/ne-wuapi-downloadpriority
 const (
-	DownloadPriorityDpLow    int32 = 1
-	DownloadPriorityDpNormal int32 = 2
-	DownloadPriorityDpHigh   int32 = 3
+	DownloadPriorityDpLow       int32 = 1
+	DownloadPriorityDpNormal    int32 = 2
+	DownloadPriorityDpHigh      int32 = 3
+	DownloadPriorityDpExtraHigh int32 = 4
 )
 
 // InstallationImpact defines the impact of installing an update.
@@ -114,11 +115,21 @@ const (
 	DownloadPhaseVerifying
 )
 
-// AutoDownload defines auto download behavior for IUpdate5.
+// AutoDownloadMode defines auto download behavior for IUpdate5.
 // https://learn.microsoft.com/en-us/windows/win32/api/wuapi/ne-wuapi-autodownloadmode
 const (
-	AutoDownloadModeForbidAutoDownload int32 = iota
-	AutoDownloadModeAllowAutoDownload
+	AutoDownloadModeLetWindowsUpdateDecide int32 = 0
+	AutoDownloadModeNeverAutoDownload      int32 = 1
+	AutoDownloadModeAlwaysAutoDownload     int32 = 2
+)
+
+// Deprecated aliases kept for source compatibility. Their values now follow
+// the official AutoDownloadMode enumeration.
+const (
+	// Deprecated: use AutoDownloadModeNeverAutoDownload instead.
+	AutoDownloadModeForbidAutoDownload = AutoDownloadModeNeverAutoDownload
+	// Deprecated: use AutoDownloadModeAlwaysAutoDownload instead.
+	AutoDownloadModeAllowAutoDownload = AutoDownloadModeAlwaysAutoDownload
 )
 
 // AutoSelection defines auto selection behavior for IUpdate5.
@@ -151,4 +162,56 @@ const (
 const (
 	UpdateTypeSoftware int32 = iota + 1
 	UpdateTypeDriver
+)
+
+// AutomaticUpdatesPermissionType defines the setting for which permission is
+// checked by IAutomaticUpdatesSettings2.CheckPermission.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/ne-wuapi-automaticupdatespermissiontype
+const (
+	AutomaticUpdatesPermissionTypeAuptSetNotificationLevel         int32 = 1
+	AutomaticUpdatesPermissionTypeAuptDisableAutomaticUpdates      int32 = 2
+	AutomaticUpdatesPermissionTypeAuptSetIncludeRecommendedUpdates int32 = 3
+	AutomaticUpdatesPermissionTypeAuptSetFeaturedUpdatesEnabled    int32 = 4
+	AutomaticUpdatesPermissionTypeAuptSetNonAdministratorsElevated int32 = 5
+)
+
+// AutomaticUpdatesUserType defines the user whose permission is checked by
+// IAutomaticUpdatesSettings2.CheckPermission.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/ne-wuapi-automaticupdatesusertype
+const (
+	AutomaticUpdatesUserTypeAuutCurrentUser        int32 = 1
+	AutomaticUpdatesUserTypeAuutLocalAdministrator int32 = 2
+)
+
+// DownloadType defines the type of content to download through
+// IUpdateDownloaderEx.Download2 and BeginDownload2.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/ne-wuapi-downloadtype
+const (
+	DownloadTypeFull               int32 = 0
+	DownloadTypeUpdateBootstrapper int32 = 1
+)
+
+// SearchScope defines the scope of a search performed by IUpdateSearcher3.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/ne-wuapi-searchscope
+const (
+	SearchScopeDefault               int32 = 0
+	SearchScopeMachineOnly           int32 = 1
+	SearchScopeCurrentUserOnly       int32 = 2
+	SearchScopeMachineAndCurrentUser int32 = 3
+	SearchScopeMachineAndAllUsers    int32 = 4
+	SearchScopeAllUsers              int32 = 5
+)
+
+// UpdateLockdownOption defines the lockdown flags accepted by
+// IUpdateLockdown.LockDown.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/ne-wuapi-updatelockdownoption
+const (
+	UpdateLockdownOptionUloForWebsiteAccess int32 = 1
+)
+
+// UpdateServiceOption defines the options accepted by
+// IUpdateServiceManager.SetOption.
+// https://learn.microsoft.com/en-us/windows/win32/api/wuapi/ne-wuapi-updateserviceoption
+const (
+	UpdateServiceOptionUsoNonVolatileService int32 = 1
 )
