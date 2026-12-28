@@ -401,18 +401,21 @@ func toIUpdateWithState(updateDisp *ole.IDispatch, state *conversionState) (*IUp
 	return iUpdate, nil
 }
 
+// toIUpdateCollection builds a temporary Microsoft.Update.UpdateColl holding
+// the given updates. The caller owns the returned reference and must Release it
+// once the collection has been handed to WUA.
 func toIUpdateCollection(updates []*IUpdate) (*ole.IDispatch, error) {
 	unknown, err := oleutil.CreateObject("Microsoft.Update.UpdateColl")
 	if err != nil {
 		return nil, err
 	}
-	coll, err := unknown.QueryInterface(ole.IID_IDispatch)
+	coll, err := dispatchFromUnknown(unknown)
 	if err != nil {
 		return nil, err
 	}
 	for _, update := range updates {
-		_, err := oleutil.CallMethod(coll, "Add", update.disp)
-		if err != nil {
+		if _, err := oleutil.CallMethod(coll, "Add", update.disp); err != nil {
+			coll.Release()
 			return nil, err
 		}
 	}

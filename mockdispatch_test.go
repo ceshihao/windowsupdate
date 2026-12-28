@@ -79,6 +79,9 @@ type mockState struct {
 	nextID  int32
 	bstrs   []*int16
 	arrays  []uintptr
+	// retained holds interface pointers the mock AddRef'd when recording them,
+	// released again by cleanup.
+	retained []uintptr
 }
 
 var (
@@ -185,7 +188,8 @@ func (m *mockDispatch) methodCalls(name string) []mockCall {
 	return result
 }
 
-// cleanup releases BSTRs and safearrays allocated by the mock.
+// cleanup releases BSTRs and safearrays allocated by the mock, plus the
+// interface pointers it retained while recording arguments.
 func (m *mockDispatch) cleanup() {
 	m.state.mu.Lock()
 	defer m.state.mu.Unlock()
@@ -197,6 +201,26 @@ func (m *mockDispatch) cleanup() {
 		_, _, _ = procSafeArrayDestroy.Call(array)
 	}
 	m.state.arrays = nil
+	for _, ptr := range m.state.retained {
+		mockCallVtableSlot(ptr, 2) // IUnknown::Release
+	}
+	m.state.retained = nil
+}
+
+// mockRetainPointer records an interface pointer and AddRef's it, mirroring a
+// COM server that keeps an argument it was handed.
+func mockRetainPointer(state *mockState, ptr uintptr) {
+	state.retained = append(state.retained, ptr)
+	mockCallVtableSlot(ptr, 1) // IUnknown::AddRef
+}
+
+// mockCallVtableSlot calls an IUnknown slot (0 QueryInterface, 1 AddRef,
+// 2 Release) on an interface pointer. The pointer may belong to a real WUA
+// object or to another mock, so the call goes through the object's vtable.
+func mockCallVtableSlot(ptr uintptr, slot int) {
+	vtbl := *(*uintptr)(unsafe.Pointer(ptr))
+	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(slot)*unsafe.Sizeof(uintptr(0))))
+	_, _, _ = syscall.SyscallN(fn, ptr)
 }
 
 func mockQueryInterface(this, iid, ppvObject uintptr) uintptr {
@@ -271,8 +295,10 @@ func mockGetIDsOfNames(this, riid, rgszNames, cNames, lcid, rgDispId uintptr) ui
 
 // mockDecodeArgs reads DISPPARAMS arguments back into natural order. Values
 // are copied (Value() copies scalars and strings) because go-ole frees BSTR
-// arguments right after Invoke returns.
-func mockDecodeArgs(dispParams uintptr) []interface{} {
+// arguments right after Invoke returns. Interface pointers are kept as raw
+// uintptr and AddRef'd, like a real COM server retaining an argument, so tests
+// can still inspect them after the caller released its own reference.
+func mockDecodeArgs(state *mockState, dispParams uintptr) []interface{} {
 	if dispParams == 0 {
 		return nil
 	}
@@ -291,6 +317,9 @@ func mockDecodeArgs(dispParams uintptr) []interface{} {
 	for i := len(variants) - 1; i >= 0; i-- {
 		v := &variants[i]
 		if v.VT == ole.VT_DISPATCH || v.VT == ole.VT_UNKNOWN {
+			if v.Val != 0 {
+				mockRetainPointer(state, uintptr(v.Val))
+			}
 			args = append(args, uintptr(v.Val))
 			continue
 		}
@@ -308,7 +337,7 @@ func mockInvoke(this, dispid, riid, lcid, flags, dispParams, varResult, excepInf
 	if !ok {
 		return hrMockUnknownName
 	}
-	args := mockDecodeArgs(dispParams)
+	args := mockDecodeArgs(p.state, dispParams)
 
 	if flags&(ole.DISPATCH_PROPERTYPUT|ole.DISPATCH_PROPERTYPUTREF) != 0 {
 		var value interface{}

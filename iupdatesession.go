@@ -68,7 +68,7 @@ func NewUpdateSession() (*IUpdateSession, error) {
 	if err != nil {
 		return nil, err
 	}
-	disp, err := unknown.QueryInterface(ole.IID_IDispatch)
+	disp, err := dispatchFromUnknown(unknown)
 	if err != nil {
 		return nil, err
 	}

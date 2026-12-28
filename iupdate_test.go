@@ -153,7 +153,9 @@ func TestToIUpdateCollection(t *testing.T) {
 	}
 	if disp == nil {
 		t.Error("toIUpdateCollection returned nil dispatch")
+		return
 	}
+	defer disp.Release()
 }
 
 func TestIUpdate_AcceptEula(t *testing.T) {

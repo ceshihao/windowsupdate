@@ -170,6 +170,8 @@ func (iUpdateDownloader *IUpdateDownloader) PutUpdates(updates []*IUpdate) error
 	if err != nil {
 		return err
 	}
+	// WUA keeps its own reference to the collection, so drop the temporary one.
+	defer updatesDisp.Release()
 	if _, err = oleutil.PutProperty(iUpdateDownloader.disp, "Updates", updatesDisp); err != nil {
 		return err
 	}

@@ -1790,8 +1790,9 @@ func TestIWebProxy_MockSetters(t *testing.T) {
 	}
 
 	// PutBypassList builds a real Microsoft.Update.StringColl and hands its
-	// dispatch to the proxy; decode the recorded pointer back to verify the
-	// collection contents.
+	// dispatch to the proxy, then releases its own reference. The mock retains
+	// the pointer (AddRef), so decoding it back here is still valid and verifies
+	// the collection contents.
 	if err := proxy.PutBypassList([]string{"localhost", "10.*"}); err != nil {
 		t.Fatalf("PutBypassList error: %v", err)
 	}
