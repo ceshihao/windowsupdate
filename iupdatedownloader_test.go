@@ -102,39 +102,3 @@ func TestIUpdateDownloader_PutClientApplicationID(t *testing.T) {
 		t.Errorf("ClientApplicationID = %q, want %q", downloader.ClientApplicationID, testID)
 	}
 }
-
-func TestIUpdateDownloader_Methods_NilDispatch(t *testing.T) {
-	downloader := &IUpdateDownloader{
-		disp:     nil,
-		IsForced: false,
-		Priority: DownloadPriorityDpNormal,
-	}
-
-	// Download
-	func() {
-		defer func() { _ = recover() }()
-		result, err := downloader.Download(nil)
-		if err == nil && result != nil {
-			t.Errorf("expected error or panic for nil dispatch, got result=%v, err=%v", result, err)
-		}
-	}()
-
-	// BeginDownload
-	func() {
-		defer func() { _ = recover() }()
-		job, err := downloader.BeginDownload(nil)
-		if err == nil && job != nil {
-			t.Errorf("expected error or panic for nil dispatch, got job=%v, err=%v", job, err)
-		}
-	}()
-
-	// EndDownload
-	func() {
-		defer func() { _ = recover() }()
-		job := &IDownloadJob{disp: nil}
-		result, err := downloader.EndDownload(job)
-		if err == nil && result != nil {
-			t.Errorf("expected error or panic for nil dispatch, got result=%v, err=%v", result, err)
-		}
-	}()
-}

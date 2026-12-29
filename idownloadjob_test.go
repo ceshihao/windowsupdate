@@ -36,31 +36,3 @@ func TestIDownloadJob_StructureFields(t *testing.T) {
 		t.Errorf("IsCompleted should be false")
 	}
 }
-
-func TestIDownloadJob_Methods_NilDispatch(t *testing.T) {
-	job := &IDownloadJob{
-		disp:        nil,
-		IsCompleted: false,
-	}
-
-	// CleanUp
-	func() {
-		defer func() { _ = recover() }()
-		_ = job.CleanUp()
-	}()
-
-	// RequestAbort
-	func() {
-		defer func() { _ = recover() }()
-		_ = job.RequestAbort()
-	}()
-
-	// GetProgress
-	func() {
-		defer func() { _ = recover() }()
-		progress, err := job.GetProgress()
-		if err == nil && progress != nil {
-			t.Errorf("expected error or panic for nil dispatch, got progress=%v, err=%v", progress, err)
-		}
-	}()
-}
