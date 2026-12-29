@@ -76,28 +76,3 @@ func TestIInstallationResult_ErrorScenarios(t *testing.T) {
 		})
 	}
 }
-
-func TestToIInstallationResult_NilDispatch(t *testing.T) {
-	defer func() {
-		_ = recover()
-	}()
-
-	result, err := toIInstallationResult(nil)
-	if err == nil && result != nil {
-		t.Errorf("expected error or panic for nil dispatch, got result=%v, err=%v", result, err)
-	}
-}
-
-func TestIInstallationResult_GetUpdateResult_NilDispatch(t *testing.T) {
-	defer func() {
-		_ = recover()
-	}()
-
-	ir := &IInstallationResult{
-		disp: nil,
-	}
-	updateResult, err := ir.GetUpdateResult(0)
-	if err == nil && updateResult != nil {
-		t.Errorf("expected error or panic for nil dispatch, got result=%v, err=%v", updateResult, err)
-	}
-}

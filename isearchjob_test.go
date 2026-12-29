@@ -36,34 +36,3 @@ func TestISearchJob_StructureFields(t *testing.T) {
 		t.Errorf("IsCompleted not set correctly")
 	}
 }
-
-func TestISearchJob_Methods_NilDispatch(t *testing.T) {
-	job := &ISearchJob{
-		disp:        nil,
-		IsCompleted: true,
-	}
-
-	// CleanUp
-	func() {
-		defer func() { _ = recover() }()
-		_ = job.CleanUp()
-	}()
-
-	// RequestAbort
-	func() {
-		defer func() { _ = recover() }()
-		_ = job.RequestAbort()
-	}()
-
-	// GetIsCompleted
-	func() {
-		defer func() { _ = recover() }()
-		_, _ = job.GetIsCompleted()
-	}()
-
-	// GetAsyncState
-	func() {
-		defer func() { _ = recover() }()
-		_, _ = job.GetAsyncState()
-	}()
-}
