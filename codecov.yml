@@ -1,0 +1,15 @@
+# Count partially covered Go lines as covered.
+#
+# go tool cover reports statement coverage: every cover profile block is
+# weighted by numStmt and is either hit or missed. Codecov reports line
+# coverage instead, and by default a line that contains both executed and
+# unexecuted statements (for example `if err != nil { return err }` written on
+# one line) becomes a "partial" line that is counted in the denominator but not
+# in the numerator. That made the Codecov badge read 58% for the same report
+# that go tool cover scored at 74.7%.
+#
+# With partials_as_hits the two numbers stay close (line weighting vs statement
+# weighting still differs slightly, since Codecov cannot count statements).
+parsers:
+  go:
+    partials_as_hits: true
