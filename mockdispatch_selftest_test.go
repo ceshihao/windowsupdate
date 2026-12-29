@@ -185,6 +185,58 @@ func TestMockDispatch_CallMethodRecords(t *testing.T) {
 	}
 }
 
+// A *mockError entry must fail writes as well as reads, so setters can be
+// exercised against a rejected assignment.
+func TestMockDispatch_PutPropertyFails(t *testing.T) {
+	m := newMockDispatch(map[string]interface{}{
+		"ReadOnlyFlag": &mockError{Code: hrMockUnknownName},
+	})
+	defer m.cleanup()
+
+	if _, err := oleutil.PutProperty(m.dispatch(), "ReadOnlyFlag", true); err == nil {
+		t.Fatal("PutProperty on a failing property should return an error")
+	}
+	if got := m.put("ReadOnlyFlag"); got != nil {
+		t.Fatalf("a rejected put must not be recorded, got %v", got)
+	}
+}
+
+// Every Go integer type maps to the VARIANT type go-ole's Value() decodes back
+// into the same Go type, which is what the ParentHwnd and version switches rely
+// on.
+func TestMockDispatch_IntegerVariantTypes(t *testing.T) {
+	tests := []struct {
+		name  string
+		value interface{}
+		want  interface{}
+	}{
+		{"int", int(7), int(7)},
+		{"int8", int8(-3), int8(-3)},
+		{"int16", int16(-258), int16(-258)},
+		{"int32", int32(-1), int32(-1)},
+		{"int64", int64(1 << 40), int64(1 << 40)},
+		{"uint", uint(9), uint(9)},
+		{"uint8", uint8(200), uint8(200)},
+		{"uint16", uint16(65530), uint16(65530)},
+		{"uint32", uint32(1033), uint32(1033)},
+		{"uint64", uint64(1 << 40), uint64(1 << 40)},
+		{"uintptr", uintptr(0x4242), uintptr(0x4242)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := newMockDispatch(map[string]interface{}{"Value": tt.value})
+			defer m.cleanup()
+			result, err := oleutil.GetProperty(m.dispatch(), "Value")
+			if err != nil {
+				t.Fatalf("GetProperty error: %v", err)
+			}
+			if got := result.Value(); got != tt.want {
+				t.Fatalf("Value() = %v (%T); want %v (%T)", got, got, tt.want, tt.want)
+			}
+		})
+	}
+}
+
 func TestMockDispatch_ByteArrayProperty(t *testing.T) {
 	want := []byte{1, 2, 3, 255}
 	m := newMockDispatch(map[string]interface{}{"Cert": want})
