@@ -30,7 +30,9 @@ jobs:
 
       - name: Run tests with coverage
         shell: bash
-        run: go test -coverprofile coverage.txt -covermode atomic ./...
+        # -v prints each test as it starts, so a native crash that kills the
+        # test binary still leaves the name of the test that was running.
+        run: go test -v -coverprofile coverage.txt -covermode atomic ./...
 
       - name: Display coverage
         shell: bash
