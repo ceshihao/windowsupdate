@@ -117,9 +117,10 @@ func getMockVtbl() *mockDispatchVtbl {
 }
 
 // newMockDispatch builds a mock IDispatch answering the given property table.
-// Values may be nil (VT_EMPTY), int32, int64, bool, string, float64, float32,
-// time.Time, []byte (VT_ARRAY|VT_UI1), *mockDispatch / *ole.IDispatch /
-// *ole.IUnknown (VT_DISPATCH / VT_UNKNOWN) or *mockError (failing HRESULT).
+// Values may be nil (VT_EMPTY), any Go integer type (VT_I1..VT_UINT_PTR), bool,
+// string, float64, float32, time.Time, []byte (VT_ARRAY|VT_UI1), *mockDispatch /
+// *ole.IDispatch / *ole.IUnknown (VT_DISPATCH / VT_UNKNOWN) or *mockError
+// (failing HRESULT for both reads and writes of that name).
 func newMockDispatch(props map[string]interface{}) *mockDispatch {
 	state := &mockState{
 		props:   props,
@@ -340,6 +341,12 @@ func mockInvoke(this, dispid, riid, lcid, flags, dispParams, varResult, excepInf
 	args := mockDecodeArgs(p.state, dispParams)
 
 	if flags&(ole.DISPATCH_PROPERTYPUT|ole.DISPATCH_PROPERTYPUTREF) != 0 {
+		// A property table entry may also describe a write failure, mirroring
+		// a real object that rejects the assignment (read-only property,
+		// invalid argument, ...).
+		if mockErr, ok := p.state.props[name].(*mockError); ok {
+			return mockErr.Code
+		}
 		var value interface{}
 		if len(args) > 0 {
 			// For indexed property puts the assigned value is the last
@@ -385,6 +392,33 @@ func mockWriteVariant(state *mockState, out *ole.VARIANT, value interface{}) uin
 	case int64:
 		out.VT = ole.VT_I8
 		out.Val = v
+	case int:
+		out.VT = ole.VT_INT
+		out.Val = int64(v)
+	case int8:
+		out.VT = ole.VT_I1
+		out.Val = int64(v)
+	case int16:
+		out.VT = ole.VT_I2
+		out.Val = int64(v)
+	case uint:
+		out.VT = ole.VT_UINT
+		out.Val = int64(v)
+	case uint8:
+		out.VT = ole.VT_UI1
+		out.Val = int64(v)
+	case uint16:
+		out.VT = ole.VT_UI2
+		out.Val = int64(v)
+	case uint32:
+		out.VT = ole.VT_UI4
+		out.Val = int64(v)
+	case uint64:
+		out.VT = ole.VT_UI8
+		out.Val = int64(v)
+	case uintptr:
+		out.VT = ole.VT_INT_PTR
+		out.Val = int64(v)
 	case bool:
 		out.VT = ole.VT_BOOL
 		if v {
